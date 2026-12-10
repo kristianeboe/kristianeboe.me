@@ -14,7 +14,7 @@ A production-ready Next.js application template with authentication, database, p
 - 📧 **Email** - Resend integration with React Email templates
 - 🤖 **AI Ready** - Anthropic AI SDK integrated
 - 📁 **File Storage** - Vercel Blob integration
-- 🔒 **Type Safety** - Full TypeScript with tRPC for end-to-end type safety
+- 🔒 **Type Safety** - Full TypeScript with oRPC for end-to-end type safety
 
 ## Quick Start
 
@@ -46,7 +46,7 @@ This is a [T3 Stack](https://create.t3.gg/) project with:
 - [TypeScript](https://www.typescriptlang.org) - Type safety
 - [Drizzle ORM](https://orm.drizzle.team) - Database ORM
 - [Tailwind CSS 4](https://tailwindcss.com) - Styling
-- [tRPC](https://trpc.io) - Type-safe API layer
+- [oRPC](https://orpc.dev/) - Type-safe API layer
 - [Better Auth](https://better-auth.com) - Authentication
 - [TanStack Query](https://tanstack.com/query) - Data fetching
 - [Radix UI](https://www.radix-ui.com) - Headless UI components
@@ -66,7 +66,7 @@ src/
 │   ├── app/               # Protected app pages
 │   └── api/               # API routes
 ├── server/                # Backend logic
-│   ├── api/               # tRPC routers
+│   ├── domains/           # oRPC domain routers
 │   ├── db/                # Database schema & queries
 │   └── services/          # Business logic services
 ├── components/            # React components
@@ -171,6 +171,10 @@ MDX-based blog with:
 - SEO optimization
 - Draft posts support
 
+Imggrid and Vidgrid are included in `.agents/skills/` for agents reviewing blog
+photos and videos. Their scripts need Python with Pillow; Vidgrid also needs
+`ffmpeg` and `ffprobe`.
+
 ### Email System
 
 React Email templates with:
@@ -204,7 +208,7 @@ Make sure to set all environment variables in your deployment platform.
 - [Next.js Documentation](https://nextjs.org/docs)
 - [Better Auth Documentation](https://better-auth.com)
 - [Drizzle ORM Documentation](https://orm.drizzle.team)
-- [tRPC Documentation](https://trpc.io)
+- [oRPC Documentation](https://orpc.dev/)
 
 ## License
 

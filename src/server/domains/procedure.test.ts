@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { RPCHandler } from "@orpc/server/fetch";
@@ -9,7 +10,7 @@ import { DomainError } from "./error";
 import { publicProcedure, protectedProcedure } from "./procedure";
 
 const context = { session: null } as DomainContext;
-test("RPC round trips dates and business errors", async () => {
+void test("RPC round trips dates and business errors", async () => {
   const router = {
     echo: publicProcedure
       .input(z.object({ at: z.date() }))
@@ -21,7 +22,8 @@ test("RPC round trips dates and business errors", async () => {
   const handler = new RPCHandler(router);
   const client: RouterClient<typeof router> = createORPCClient(
     new RPCLink({
-      url: "http://localhost/api/domain",
+      url: "/api/domain",
+      origin: "http://localhost",
       fetch: async (request, init) => {
         const { response } = await handler.handle(new Request(request, init), {
           prefix: "/api/domain",
@@ -32,13 +34,13 @@ test("RPC round trips dates and business errors", async () => {
     }),
   );
   const at = new Date("2026-09-11T12:00:00Z");
-  expect(await client.echo({ at })).toEqual({ at });
-  await expect(client.missing()).rejects.toMatchObject({
+  assert.deepEqual(await client.echo({ at }), { at });
+  await assert.rejects(client.missing(), {
     code: "NOT_FOUND",
     message: "Record missing",
   });
 });
-test("protected procedures reject anonymous calls before executing", async () => {
+void test("protected procedures reject anonymous calls before executing", async () => {
   let executed = false;
   const router = {
     secure: protectedProcedure.handler(({ context }) => {
@@ -47,6 +49,6 @@ test("protected procedures reject anonymous calls before executing", async () =>
     }),
   };
   const client = createRouterClient(router, { context });
-  await expect(client.secure()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-  expect(executed).toBe(false);
+  await assert.rejects(client.secure(), { code: "UNAUTHORIZED" });
+  assert.equal(executed, false);
 });
