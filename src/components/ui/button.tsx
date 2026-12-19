@@ -6,8 +6,10 @@ import { cva } from "class-variance-authority";
 
 import { cn } from "./lib/utils";
 
+import { Spinner } from "./spinner";
+
 const buttonVariants = cva(
-  "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -25,8 +27,10 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
+        xs: "h-7 gap-1 rounded-control px-2.5 text-xs",
+        sm: "h-8 gap-1.5 rounded-control px-3 has-[>svg]:px-2.5",
+        lg: "h-10 rounded-control px-6 has-[>svg]:px-4",
+        "icon-xs": "size-7",
         icon: "size-9",
         "icon-sm": "size-8",
         "icon-lg": "size-10",
@@ -37,31 +41,6 @@ const buttonVariants = cva(
       size: "default",
     },
   },
-);
-
-// Simple spinner component
-const Spinner = ({ className, ...props }: React.ComponentProps<"svg">) => (
-  <svg
-    className={cn("animate-spin", className)}
-    xmlns="http://www.w3.org/2000/svg"
-    fill="none"
-    viewBox="0 0 24 24"
-    {...props}
-  >
-    <circle
-      className="opacity-25"
-      cx="12"
-      cy="12"
-      r="10"
-      stroke="currentColor"
-      strokeWidth="4"
-    />
-    <path
-      className="opacity-75"
-      fill="currentColor"
-      d="m4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-    />
-  </svg>
 );
 
 /**
@@ -153,9 +132,10 @@ function Button({
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
     >
-      {!asChild && loading && <Spinner className="size-4" />}
+      {!asChild && loading && <Spinner data-icon="inline-start" />}
       {children}
     </Comp>
   );
@@ -200,6 +180,7 @@ function ButtonLink({
 }: React.ComponentProps<typeof Link> & VariantProps<typeof buttonVariants>) {
   return (
     <Link
+      data-slot="button-link"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     >

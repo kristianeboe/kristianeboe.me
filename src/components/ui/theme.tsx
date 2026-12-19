@@ -1,4 +1,5 @@
 "use client";
+import { useMediaQuery } from "./hooks/use-media-query";
 
 import * as React from "react";
 import { DesktopIcon, MoonIcon, SunIcon } from "@radix-ui/react-icons";
@@ -56,13 +57,6 @@ const updateThemeClass = (themeMode: ThemeMode) => {
   }
 };
 
-const setupPreferredListener = () => {
-  const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-  const handler = () => updateThemeClass("auto");
-  mediaQuery.addEventListener("change", handler);
-  return () => mediaQuery.removeEventListener("change", handler);
-};
-
 const getNextTheme = (current: ThemeMode): ThemeMode => {
   const themes: ThemeMode[] =
     getSystemTheme() === "dark"
@@ -108,12 +102,12 @@ const ThemeContext = React.createContext<ThemeContextProps | undefined>(
 export function ThemeProvider({ children }: React.PropsWithChildren) {
   const [themeMode, setThemeMode] = React.useState(getStoredThemeMode);
 
+  const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
+  const resolvedTheme =
+    themeMode === "auto" ? (prefersDark ? "dark" : "light") : themeMode;
   React.useEffect(() => {
-    if (themeMode !== "auto") return;
-    return setupPreferredListener();
-  }, [themeMode]);
-
-  const resolvedTheme = themeMode === "auto" ? getSystemTheme() : themeMode;
+    updateThemeClass(themeMode);
+  }, [themeMode, prefersDark]);
 
   const setTheme = (newTheme: ThemeMode) => {
     setThemeMode(newTheme);

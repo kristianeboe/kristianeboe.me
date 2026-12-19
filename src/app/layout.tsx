@@ -57,9 +57,10 @@ export default function RootLayout({
             <AnalyticsProvider>
               <NuqsAdapter>{children}</NuqsAdapter>
             </AnalyticsProvider>
+            <Toaster />
           </ThemeProvider>
         </TRPCReactProvider>
-        <Toaster />
+
         <Analytics />
       </body>
     </html>
