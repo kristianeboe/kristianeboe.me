@@ -61,10 +61,12 @@ export function Combobox({
               variant="outline"
               role="combobox"
               aria-expanded={open}
-              className={cn("w-full justify-between", triggerClassName)}
+              className={cn("w-full min-w-0 justify-between", triggerClassName)}
               disabled={disabled}
             >
-              {selectedOption ? selectedOption.label : placeholder}
+              <span className="min-w-0 truncate">
+                {selectedOption ? selectedOption.label : placeholder}
+              </span>
               <svg
                 className="ml-2 h-4 w-4 shrink-0 opacity-50"
                 fill="none"
@@ -105,10 +107,12 @@ export function Combobox({
         <DrawerTrigger asChild>
           <Button
             variant="outline"
-            className={cn("w-full justify-between", triggerClassName)}
+            className={cn("w-full min-w-0 justify-between", triggerClassName)}
             disabled={disabled}
           >
-            {selectedOption ? selectedOption.label : placeholder}
+            <span className="min-w-0 truncate">
+              {selectedOption ? selectedOption.label : placeholder}
+            </span>
             <svg
               className="ml-2 h-4 w-4 shrink-0 opacity-50"
               fill="none"
@@ -126,7 +130,7 @@ export function Combobox({
         </DrawerTrigger>
         <DrawerContent>
           <DrawerTitle className="sr-only">{placeholder}</DrawerTitle>
-          <div className="mt-4 border-t">
+          <div className="mt-4 min-h-0 border-t">
             <OptionsList
               options={options}
               selectedValue={value}
@@ -162,7 +166,7 @@ function OptionsList({
   return (
     <Command>
       <CommandInput placeholder={searchPlaceholder} />
-      <CommandList>
+      <CommandList className="max-h-[min(20rem,50dvh)] overscroll-contain">
         <CommandEmpty>{emptyText}</CommandEmpty>
         <CommandGroup>
           {options.map((option) => (

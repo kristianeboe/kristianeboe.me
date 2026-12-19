@@ -108,6 +108,9 @@
 }
 
 @theme inline {
+  --radius-control: var(--radius-md);
+  --radius-panel: var(--radius-xl, calc(var(--radius) + 4px));
+  --radius-chip: calc(infinity * 1px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -376,4 +379,9 @@
   --animate-spin-slow: spin-slow 3s linear infinite;
 }
 
-
+/* Prevent browser focus zoom on phones and touch tablets. */
+@media screen and (max-width: 63.999rem), screen and (pointer: coarse) {
+  :where(input, select, textarea):not([data-variant="hero"]) {
+    font-size: 16px;
+  }
+}
