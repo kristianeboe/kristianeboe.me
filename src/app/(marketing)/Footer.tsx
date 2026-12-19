@@ -1,3 +1,4 @@
+import { CookiePreferencesLink } from "@/components/analytics/CookieBanner";
 import type { JSX, SVGProps } from "react";
 import Link from "next/link";
 
@@ -129,6 +130,7 @@ export default function Footer() {
         <div className="flex flex-col gap-3 py-6 font-mono text-[9px] tracking-[0.08em] text-[#FAF6EE]/38 uppercase sm:flex-row sm:items-center sm:justify-between">
           <p>&copy; {new Date().getFullYear()} Kristian Elset Bø</p>
           <div className="flex gap-5">
+            <CookiePreferencesLink className="transition hover:text-[#FAF6EE]" />
             <Link href="/privacy" className="transition hover:text-[#FAF6EE]">
               Privacy
             </Link>

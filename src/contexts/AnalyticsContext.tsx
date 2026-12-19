@@ -1,5 +1,8 @@
 "use client";
 
+import { Analytics } from "@vercel/analytics/next";
+import { readCookieChoice } from "@/components/analytics/cookie-choice";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import {
   createContext,
@@ -21,17 +24,20 @@ import type {
 import { sanitizeForVercel } from "@/lib/utils/analytics.utils";
 import { env } from "@/env";
 import { authClient } from "@/server/better-auth/client";
-import { CookieBanner } from "@/components/analytics/CookieBanner";
+import {
+  CookieBanner,
+  OpenCookieSettingsContext,
+} from "@/components/analytics/CookieBanner";
+import { CookieSettingsDialog } from "@/components/analytics/CookieSettingsDialog";
+import {
+  useCookieChoice,
+  saveCookieChoice,
+} from "@/components/analytics/cookie-choice";
+import { enablePostHogCapture, disablePostHogCapture } from "./posthog-capture";
 
 // =====================================================
 // TYPES
 // =====================================================
-
-interface QueuedEvent {
-  eventName: ClientAnalyticsEventName;
-  properties?: ClientEventPropertiesDefinition[ClientAnalyticsEventName];
-  meta?: AnalyticsMetadata;
-}
 
 interface AnalyticsContextType {
   hasConsent: boolean;
@@ -83,93 +89,35 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
   const session = authClient.useSession();
   const lastIdentifiedUserId = useRef<string | null>(null);
 
-  const [hasConsent, setHasConsent] = useState(false);
-  const [showBanner, setShowBanner] = useState(false);
-  const [eventQueue, setEventQueue] = useState<QueuedEvent[]>([]);
-
-  // PostHog is already initialized in instrumentation-client.ts
-  // No need to re-initialize here
-
-  // Auto-consent for logged-in non-anonymous users
-  useEffect(() => {
-    if (session.data?.user && !session.data.user.isAnonymous) {
-      console.info("🔐 [Analytics] Auto-consent for logged-in user");
-      localStorage.setItem("cookieConsent", "true");
-      localStorage.setItem("cookieConsentTimestamp", Date.now().toString());
-      setHasConsent(true);
-      setShowBanner(false);
-
-      // Enable PostHog tracking for logged-in users
-      if (env.NEXT_PUBLIC_POSTHOG_KEY) {
-        posthog.set_config({
-          capture_pageview: "history_change",
-          capture_pageleave: true,
-          disable_session_recording: false,
-        });
-        // Capture initial pageview
-        posthog.capture("$pageview");
-      }
-    }
-  }, [session.data]);
-
-  // Check stored consent on mount
-  useEffect(() => {
-    if (!hasConsent && !session.isPending) {
-      const storedConsent = localStorage.getItem("cookieConsent");
-      const consentTimestamp = localStorage.getItem("cookieConsentTimestamp");
-
-      if (storedConsent === "true") {
-        setHasConsent(true);
-        setShowBanner(false);
-
-        // Enable PostHog tracking if user previously consented
-        if (env.NEXT_PUBLIC_POSTHOG_KEY) {
-          posthog.set_config({
-            capture_pageview: "history_change",
-            capture_pageleave: true,
-            disable_session_recording: false,
-          });
-          // Capture initial pageview
-          posthog.capture("$pageview");
-        }
-      } else if (storedConsent === null) {
-        // No previous decision - show banner
-        setShowBanner(true);
-      } else if (storedConsent === "false") {
-        // User previously declined - check if 7 days have passed
-        const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-        const now = Date.now();
-        const declineTime = consentTimestamp
-          ? parseInt(consentTimestamp, 10)
-          : 0;
-
-        if (now - declineTime > ONE_WEEK_MS) {
-          // Re-show banner after 1 week
-          console.debug(
-            "🔵 [Analytics] Re-showing banner after 1 week since decline",
-          );
-          setShowBanner(true);
-          localStorage.removeItem("cookieConsent");
-          localStorage.removeItem("cookieConsentTimestamp");
-        } else {
-          // Still within the week - respect their decline
-          setHasConsent(false);
-          setShowBanner(false);
-        }
-      }
-    }
-  }, [hasConsent, session.isPending]);
-
-  // Listen for custom event to re-show banner
-  useEffect(() => {
-    const handleReShow = () => {
-      setHasConsent(false);
-      setShowBanner(true);
-    };
-    window.addEventListener("reShowConsentBanner", handleReShow);
-    return () =>
-      window.removeEventListener("reShowConsentBanner", handleReShow);
+  const choice = useCookieChoice();
+  const hasConsent = choice === true;
+  const pathname = usePathname();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const reShowConsentBanner = useCallback(() => {
+    const active = document.activeElement;
+    opener.current = active instanceof HTMLElement ? active : null;
+    setSettingsOpen(true);
   }, []);
+  const showBanner =
+    choice === null && pathname !== "/cookies" && !session.isPending;
+
+  useEffect(() => {
+    window.addEventListener("reShowConsentBanner", reShowConsentBanner);
+    return () =>
+      window.removeEventListener("reShowConsentBanner", reShowConsentBanner);
+  }, [reShowConsentBanner]);
+
+  // Signing in must never override a saved refusal. Do not replay events
+  // collected before the visitor decided or while analytics was disabled.
+  useEffect(() => {
+    if (hasConsent) {
+      enablePostHogCapture(true);
+    } else {
+      disablePostHogCapture();
+      lastIdentifiedUserId.current = null;
+    }
+  }, [hasConsent]);
 
   // Analytics providers array
   const providers: ClientAnalyticsProvider[] = useMemo(
@@ -230,12 +178,7 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
       properties?: ClientEventPropertiesDefinition[T],
       meta?: AnalyticsMetadata,
     ): void => {
-      if (!hasConsent) {
-        // Queue event for later
-        setEventQueue((prev) => [...prev, { eventName, properties, meta }]);
-        console.log("📦 [Analytics] Event queued:", eventName);
-        return;
-      }
+      if (!hasConsent) return;
 
       console.log("🔵 [Analytics] Client event:", { eventName, properties });
       providers.forEach((provider) =>
@@ -295,25 +238,7 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
       }
     });
     lastIdentifiedUserId.current = null;
-    setEventQueue([]);
   }, [providers]);
-
-  // Flush queued events when consent is given
-  useEffect(() => {
-    if (hasConsent && eventQueue.length > 0) {
-      console.info(
-        `📤 [Analytics] Flushing ${eventQueue.length} queued events`,
-      );
-      eventQueue.forEach((event, index) => {
-        console.debug(
-          `📤 [${index + 1}/${eventQueue.length}] Replaying queued event: ${event.eventName}`,
-        );
-        trackEvent(event.eventName, event.properties, event.meta);
-      });
-      setEventQueue([]);
-      console.info("✅ [Analytics] Event queue flushed successfully");
-    }
-  }, [hasConsent, eventQueue, trackEvent]);
 
   // Initialize analytics system when consent is given
   useEffect(() => {
@@ -327,50 +252,6 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
     }
   }, [hasConsent, session.data, identifyUser]);
 
-  // Handle consent acceptance
-  const handleAccept = useCallback(() => {
-    console.info("✅ [Analytics] Cookie consent accepted");
-    localStorage.setItem("cookieConsent", "true");
-    localStorage.setItem("cookieConsentTimestamp", Date.now().toString());
-    setHasConsent(true);
-    setShowBanner(false);
-
-    // Enable PostHog tracking features now that consent is given
-    if (env.NEXT_PUBLIC_POSTHOG_KEY) {
-      posthog.set_config({
-        capture_pageview: "history_change", // Track pageviews on navigation
-        capture_pageleave: true,
-        disable_session_recording: false,
-      });
-
-      // Manually capture the initial pageview that was missed before consent
-      posthog.capture("$pageview");
-      console.info(
-        "✅ [Analytics] PostHog tracking enabled, initial pageview captured",
-      );
-    }
-  }, []);
-
-  // Handle consent decline
-  const handleDecline = useCallback(() => {
-    console.info("❌ [Analytics] Cookie consent declined");
-    localStorage.setItem("cookieConsent", "false");
-    localStorage.setItem("cookieConsentTimestamp", Date.now().toString());
-    setHasConsent(false);
-    setShowBanner(false);
-    reset();
-    setEventQueue([]); // Clear any queued events
-  }, [reset]);
-
-  // Allow users to re-show the consent banner
-  const reShowConsentBanner = useCallback(() => {
-    console.info("🔵 [Analytics] Re-showing consent banner");
-    localStorage.removeItem("cookieConsent");
-    localStorage.removeItem("cookieConsentTimestamp");
-    setHasConsent(false);
-    setShowBanner(true);
-  }, []);
-
   return (
     <AnalyticsContext.Provider
       value={{
@@ -381,11 +262,25 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
         reShowConsentBanner,
       }}
     >
-      {children}
-      <CookieBanner
-        isOpen={COOKIE_BANNER_ENABLED && showBanner}
-        onAccept={handleAccept}
-        onDecline={handleDecline}
+      {hasConsent && (
+        <Analytics
+          beforeSend={(event) => (readCookieChoice() === true ? event : null)}
+        />
+      )}
+      <OpenCookieSettingsContext.Provider value={reShowConsentBanner}>
+        {children}
+        <CookieBanner
+          isOpen={COOKIE_BANNER_ENABLED && showBanner}
+          onAccept={() => saveCookieChoice(true)}
+          onDecline={() => saveCookieChoice(false)}
+        />
+      </OpenCookieSettingsContext.Provider>
+      <CookieSettingsDialog
+        key={String(choice)}
+        open={settingsOpen}
+        initial={hasConsent}
+        returnFocusRef={opener}
+        onClose={() => setSettingsOpen(false)}
       />
     </AnalyticsContext.Provider>
   );

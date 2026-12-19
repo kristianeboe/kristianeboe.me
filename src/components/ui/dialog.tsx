@@ -177,6 +177,8 @@ export {
 };
 
 type SimpleDialogProps = {
+  /** Return focus to an external opener when this dialog has no trigger. */
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
   title: React.ReactNode;
   /** Fixed toolbar or tabs between the header and scrolling body. */
   subHeader?: React.ReactNode;
@@ -192,6 +194,7 @@ type SimpleDialogProps = {
 };
 
 export function SimpleDialog({
+  returnFocusRef,
   title,
   subHeader,
   description,
@@ -210,6 +213,12 @@ export function SimpleDialog({
       <DialogContent
         className={className}
         showCloseButton={showCloseButton}
+        onCloseAutoFocus={(event) => {
+          const opener = returnFocusRef?.current;
+          if (!opener?.isConnected) return;
+          event.preventDefault();
+          opener.focus({ preventScroll: true });
+        }}
         {...(!description ? { "aria-describedby": undefined } : {})}
         size={size}
       >

@@ -1,135 +1,94 @@
 "use client";
 
-import * as React from "react";
-import { Cookie } from "lucide-react";
+import Link from "next/link";
+import { createContext, useContext } from "react";
 
-import { cn } from "@/components/ui/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { cn } from "@/components/ui/lib/utils";
 
-interface CookieBannerProps {
+export const OpenCookieSettingsContext = createContext<(() => void) | null>(
+  null,
+);
+
+const linkClass =
+  "text-muted-foreground hover:text-foreground underline underline-offset-4 transition-colors";
+
+export function CookieBanner({
+  isOpen,
+  onAccept,
+  onDecline,
+  description,
+  learnMoreHref,
+  className,
+}: {
   isOpen: boolean;
   onAccept: () => void;
   onDecline: () => void;
   description?: string;
   learnMoreHref?: string;
   className?: string;
-}
-
-export const CookieBanner = ({
-  isOpen,
-  onAccept,
-  onDecline,
-  description = "We use cookies to improve your experience and analyze site usage. By continuing, you accept our use of cookies.",
-  learnMoreHref = "/privacy",
-  className,
-}: CookieBannerProps) => {
-  const [isAnimatingOut, setIsAnimatingOut] = React.useState(false);
-
-  const handleAccept = React.useCallback(() => {
-    setIsAnimatingOut(true);
-    onAccept();
-  }, [onAccept]);
-
-  const handleDecline = React.useCallback(() => {
-    setIsAnimatingOut(true);
-    onDecline();
-  }, [onDecline]);
-
-  // Reset animation state when reopened
-  React.useEffect(() => {
-    if (isOpen) {
-      setIsAnimatingOut(false);
-    }
-  }, [isOpen]);
-
-  // Don't render if not open and not animating
-  if (!isOpen && !isAnimatingOut) return null;
-
+}) {
+  if (!isOpen || typeof window === "undefined" || window.self !== window.top)
+    return null;
   return (
-    <div
+    <section
+      aria-label="Cookie choices"
       className={cn(
-        "fixed right-0 bottom-0 left-0 z-50 w-full transition-all duration-700 sm:bottom-4 sm:left-4 sm:max-w-md",
-        isAnimatingOut || !isOpen
-          ? "translate-y-full opacity-0"
-          : "translate-y-0 opacity-100",
+        "bg-card text-foreground rounded-panel motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex max-h-[calc(100dvh-2rem)] flex-col gap-3 overflow-y-auto border p-4 shadow-lg sm:right-auto sm:bottom-4 sm:left-4 sm:w-90",
         className,
       )}
     >
-      <Card className="m-3 shadow-lg">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-lg">We use cookies</CardTitle>
-          <Cookie className="h-5 w-5" />
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <CardDescription className="text-sm">{description}</CardDescription>
-          <p className="text-muted-foreground text-xs">
-            By clicking <span className="font-medium">&quot;Accept&quot;</span>,
-            you agree to our use of cookies.
-          </p>
-          <a
-            href={learnMoreHref}
-            className="text-primary text-xs underline underline-offset-4 hover:no-underline"
-          >
-            Learn more
-          </a>
-        </CardContent>
-        <CardFooter className="flex gap-2 pt-2">
-          <Button
-            onClick={handleDecline}
-            variant="secondary"
-            className="flex-1"
-          >
-            Decline
-          </Button>
-          <Button onClick={handleAccept} className="flex-1">
-            Accept
-          </Button>
-        </CardFooter>
-      </Card>
-    </div>
+      <p className="text-sm text-pretty">
+        {description ??
+          "Can we use optional cookies to learn how people use this site?"}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button type="button" variant="outline" onClick={onDecline}>
+          Reject all
+        </Button>
+        <Button type="button" variant="outline" onClick={onAccept}>
+          Accept all
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 text-[13px] leading-[18px]">
+        <CookiePreferencesLink className={linkClass} />
+        <Link href={learnMoreHref ?? "/privacy"} className={linkClass}>
+          Privacy policy
+        </Link>
+      </div>
+    </section>
   );
-};
-
-// Component to re-show consent banner for users who previously declined
-interface CookiePreferencesLinkProps {
-  children?: React.ReactNode;
-  className?: string;
 }
 
-export const CookiePreferencesLink = ({
-  children = "Manage Cookie Preferences",
-  className = "text-primary text-sm underline underline-offset-4 hover:no-underline cursor-pointer",
-}: CookiePreferencesLinkProps) => {
-  const handleClick = React.useCallback(() => {
-    // Remove consent from localStorage to trigger banner
-    localStorage.removeItem("cookieConsent");
-    localStorage.removeItem("cookieConsentTimestamp");
-    // Trigger a custom event to notify AnalyticsProvider
-    window.dispatchEvent(new CustomEvent("reShowConsentBanner"));
-  }, []);
-
+export function CookiePreferencesLink({
+  children = "Cookie settings",
+  className = linkClass,
+}: {
+  children?: React.ReactNode;
+  className?: string;
+}) {
+  const openSettings = useContext(OpenCookieSettingsContext);
   return (
-    <span
+    <Link
+      href="/cookies"
       className={className}
-      onClick={handleClick}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handleClick();
-        }
+      aria-haspopup={openSettings ? "dialog" : undefined}
+      onClick={(event) => {
+        if (
+          !openSettings ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        openSettings();
       }}
     >
       {children}
-    </span>
+    </Link>
   );
-};
+}
