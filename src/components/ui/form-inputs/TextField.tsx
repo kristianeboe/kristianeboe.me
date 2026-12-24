@@ -64,6 +64,10 @@ export function TextField<
       }
       render={({ field, fieldState }) => {
         const ids = getFormFieldIds(baseId);
+        const value =
+          typeof field.value === "string" || typeof field.value === "number"
+            ? field.value
+            : "";
         const controlA11y = getFieldControlA11yProps(baseId, {
           hasDescription: Boolean(description),
           hasError: fieldState.invalid,
@@ -83,7 +87,7 @@ export function TextField<
                 {...controlA11y}
                 rows={rows}
                 placeholder={placeholder}
-                value={typeof field.value === "string" ? field.value : ""}
+                value={value}
                 aria-required={required}
                 autoComplete={autoComplete}
                 readOnly={readOnly}
@@ -95,7 +99,7 @@ export function TextField<
                 {...controlA11y}
                 type={type}
                 placeholder={placeholder}
-                value={typeof field.value === "string" ? field.value : ""}
+                value={value}
                 aria-required={required}
                 autoComplete={autoComplete}
                 readOnly={readOnly}
