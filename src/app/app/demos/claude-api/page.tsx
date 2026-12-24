@@ -37,12 +37,12 @@ export default function ClaudeApiDemoPage() {
           <h2 className="mb-4 text-xl font-semibold">
             1. Simple Text Completion
           </h2>
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="text-muted-foreground mb-4 text-sm">
             Using <code>completeText()</code> - the simplest way to get a
             response
           </p>
           <Suspense fallback={<p>Loading...</p>}>
-            <SimpleCompletionDemo />
+            <TextCompletionDemo />
           </Suspense>
         </section>
 
@@ -51,10 +51,10 @@ export default function ClaudeApiDemoPage() {
           <h2 className="mb-4 text-xl font-semibold">
             2. Multi-turn Conversation
           </h2>
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="text-muted-foreground mb-4 text-sm">
             Using <code>continueConversation()</code> to maintain context
           </p>
-          <div className="rounded bg-muted p-4">
+          <div className="bg-muted rounded p-4">
             <p className="text-sm">
               See the code in <code>page.tsx</code> for conversation examples
             </p>
@@ -64,7 +64,7 @@ export default function ClaudeApiDemoPage() {
         {/* Model Comparison */}
         <section className="rounded-lg border p-6">
           <h2 className="mb-4 text-xl font-semibold">3. Model Comparison</h2>
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="text-muted-foreground mb-4 text-sm">
             Compare responses from different Claude models
           </p>
           <Suspense fallback={<p>Loading...</p>}>
@@ -144,7 +144,7 @@ history.push(
 // DEMO COMPONENTS
 // =====================================================
 
-async function SimpleCompletionDemo() {
+async function TextCompletionDemo() {
   if (!isClaudeConfigured) {
     return <NotConfiguredMessage />;
   }
@@ -159,10 +159,10 @@ async function SimpleCompletionDemo() {
 
     return (
       <div className="space-y-2">
-        <div className="rounded bg-muted p-4">
+        <div className="bg-muted rounded p-4">
           <p className="text-sm">{result.text}</p>
         </div>
-        <div className="flex gap-4 text-xs text-muted-foreground">
+        <div className="text-muted-foreground flex gap-4 text-xs">
           <span>Input tokens: {result.usage.input_tokens}</span>
           <span>Output tokens: {result.usage.output_tokens}</span>
           <span>Total: {result.usage.total_tokens}</span>
@@ -201,10 +201,10 @@ async function ModelComparisonDemo() {
           <h3 className="mb-2 text-sm font-medium">
             Sonnet 4.5 (Balanced, Intelligent)
           </h3>
-          <div className="rounded bg-muted p-4">
-            <p className="whitespace-pre-wrap text-sm">{sonnet.text}</p>
+          <div className="bg-muted rounded p-4">
+            <p className="text-sm whitespace-pre-wrap">{sonnet.text}</p>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="text-muted-foreground mt-1 text-xs">
             {sonnet.usage.total_tokens} tokens
           </p>
         </div>
@@ -213,10 +213,10 @@ async function ModelComparisonDemo() {
           <h3 className="mb-2 text-sm font-medium">
             Haiku 3.5 (Fast, Affordable)
           </h3>
-          <div className="rounded bg-muted p-4">
-            <p className="whitespace-pre-wrap text-sm">{haiku.text}</p>
+          <div className="bg-muted rounded p-4">
+            <p className="text-sm whitespace-pre-wrap">{haiku.text}</p>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="text-muted-foreground mt-1 text-xs">
             {haiku.usage.total_tokens} tokens
           </p>
         </div>
@@ -235,7 +235,7 @@ function CodeExample({ title, code }: { title: string; code: string }) {
   return (
     <div>
       <h3 className="mb-2 text-sm font-medium">{title}</h3>
-      <pre className="overflow-x-auto rounded bg-muted p-4 text-xs">
+      <pre className="bg-muted overflow-x-auto rounded p-4 text-xs">
         <code>{code}</code>
       </pre>
     </div>

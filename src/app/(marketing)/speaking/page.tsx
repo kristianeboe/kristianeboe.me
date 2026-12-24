@@ -3,7 +3,7 @@ import Image from "next/image";
 
 import { Card } from "@/components/spotlight/Card";
 import { Section } from "@/components/spotlight/Section";
-import { SimpleLayout } from "@/components/spotlight/SimpleLayout";
+import { SpotlightPageLayout } from "@/components/spotlight/SpotlightPageLayout";
 
 const talks = [
   {
@@ -271,7 +271,7 @@ export const metadata: Metadata = {
 
 export default function Speaking() {
   return (
-    <SimpleLayout
+    <SpotlightPageLayout
       eyebrow="Speaking & media"
       title="I talk about building, shipping, and the unglamorous parts of startups."
       intro="On stage, on podcasts, and in the Norwegian tech press. I mostly talk about building AI products that survive contact with production, and the honest parts that get cut from the polished version. If you'd like me to speak at your event, reach out."
@@ -283,6 +283,6 @@ export default function Speaking() {
         <MediaList title="In the media" items={press} />
         <MediaList title="Writing & elsewhere" items={writingAndElsewhere} />
       </div>
-    </SimpleLayout>
+    </SpotlightPageLayout>
   );
 }

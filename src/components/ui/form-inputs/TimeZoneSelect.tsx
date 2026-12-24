@@ -1,11 +1,18 @@
 "use client";
+import * as React from "react";
 
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
 import { useController } from "react-hook-form";
 
 import type { ComboboxOption } from "../compound/combobox";
 import { Combobox } from "../compound/combobox";
-import { FormControl, FormItem, FormLabel, FormMessage } from "../form";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  getFieldControlA11yProps,
+  getFormFieldIds,
+} from "../field";
 
 // Generate timezone options using Intl API
 function generateTimezoneOptions(): ComboboxOption[] {
@@ -27,12 +34,12 @@ function generateTimezoneOptions(): ComboboxOption[] {
 
           // Create a more readable label
           const cityName = tz.split("/").pop()?.replace(/_/g, " ") || tz;
-          const region = tz.split("/")[0];
+          const region = tz.split("/")[0] ?? tz;
 
           return {
             value: tz,
             label: `${offset} ${cityName}${region !== cityName ? ` (${region})` : ""}`,
-            keywords: [cityName, region!, tz], // Allow searching by city, region, and timezone code
+            keywords: [cityName, region, tz], // Allow searching by city, region, and timezone code
           };
         } catch {
           // Fallback for unsupported timezones
@@ -135,37 +142,41 @@ export function TimeZoneSelect<
   className,
   required = false,
 }: TimeZoneSelectProps<TFieldValues, TName>) {
-  const {
-    field,
-    fieldState: { error: _error },
-  } = useController({
+  const baseId = React.useId();
+  const { field, fieldState } = useController({
     name,
     control,
     rules: required ? { required: `${label} is required` } : undefined,
   });
+  const ids = getFormFieldIds(baseId);
+  const controlA11y = getFieldControlA11yProps(baseId, {
+    hasError: fieldState.invalid,
+    "aria-invalid": fieldState.invalid,
+  });
 
   return (
-    <FormItem className={className}>
+    <Field className={className} data-invalid={fieldState.invalid}>
       {label && (
-        <FormLabel>
+        <FieldLabel id={ids.labelId} htmlFor={controlA11y.id}>
           {label}
           {required && <span className="text-destructive ml-1">*</span>}
-        </FormLabel>
+        </FieldLabel>
       )}
-      <FormControl>
-        <Combobox
-          options={timezoneOptions}
-          value={field.value}
-          onValueChange={field.onChange}
-          placeholder={placeholder}
-          searchPlaceholder="Search time zones..."
-          emptyText="No time zone found."
-          disabled={disabled}
-          className="w-full"
-        />
-      </FormControl>
-      <FormMessage />
-    </FormItem>
+      <Combobox
+        options={timezoneOptions}
+        value={field.value}
+        onValueChange={field.onChange}
+        placeholder={placeholder}
+        searchPlaceholder="Search time zones..."
+        emptyText="No time zone found."
+        disabled={disabled || field.disabled}
+        className="w-full"
+        triggerProps={{ ...controlA11y, ref: field.ref, onBlur: field.onBlur }}
+      />
+      {fieldState.invalid && (
+        <FieldError id={ids.errorId} errors={[fieldState.error]} />
+      )}
+    </Field>
   );
 }
 

@@ -7,7 +7,13 @@ import { useController } from "react-hook-form";
 
 import type { ComboboxOption } from "../compound/combobox";
 import { Combobox } from "../compound/combobox";
-import { FormControl, FormItem, FormLabel, FormMessage } from "../form";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  getFieldControlA11yProps,
+  getFormFieldIds,
+} from "../field";
 
 export type {
   CountrySlug,
@@ -149,10 +155,8 @@ export function CountrySelect<
   whitelist = [],
   blacklist = [],
 }: CountrySelectProps<TFieldValues, TName>) {
-  const {
-    field,
-    fieldState: { error: _error },
-  } = useController({
+  const baseId = React.useId();
+  const { field, fieldState } = useController({
     name,
     control,
     rules: required ? { required: `${label} is required` } : undefined,
@@ -173,29 +177,35 @@ export function CountrySelect<
       }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [filteredCountries]);
+  const ids = getFormFieldIds(baseId);
+  const controlA11y = getFieldControlA11yProps(baseId, {
+    hasError: fieldState.invalid,
+    "aria-invalid": fieldState.invalid,
+  });
 
   return (
-    <FormItem className={className}>
+    <Field className={className} data-invalid={fieldState.invalid}>
       {label && (
-        <FormLabel>
+        <FieldLabel id={ids.labelId} htmlFor={controlA11y.id}>
           {label}
           {required && <span className="text-destructive ml-1">*</span>}
-        </FormLabel>
+        </FieldLabel>
       )}
-      <FormControl>
-        <Combobox
-          options={countryOptions}
-          value={field.value}
-          onValueChange={field.onChange}
-          placeholder={placeholder}
-          searchPlaceholder="Search countries..."
-          emptyText="No country found."
-          disabled={disabled}
-          className="w-full"
-        />
-      </FormControl>
-      <FormMessage />
-    </FormItem>
+      <Combobox
+        options={countryOptions}
+        value={field.value}
+        onValueChange={field.onChange}
+        placeholder={placeholder}
+        searchPlaceholder="Search countries..."
+        emptyText="No country found."
+        disabled={disabled || field.disabled}
+        className="w-full"
+        triggerProps={{ ...controlA11y, ref: field.ref, onBlur: field.onBlur }}
+      />
+      {fieldState.invalid && (
+        <FieldError id={ids.errorId} errors={[fieldState.error]} />
+      )}
+    </Field>
   );
 }
 
@@ -232,10 +242,8 @@ export function RegionSelect<
   whitelist = [],
   blacklist = [],
 }: RegionSelectProps<TFieldValues, TName>) {
-  const {
-    field,
-    fieldState: { error: _error },
-  } = useController({
+  const baseId = React.useId();
+  const { field, fieldState } = useController({
     name,
     control,
     rules: required ? { required: `${label} is required` } : undefined,
@@ -264,29 +272,35 @@ export function RegionSelect<
       keywords: [name, shortCode],
     }));
   }, [regions]);
+  const ids = getFormFieldIds(baseId);
+  const controlA11y = getFieldControlA11yProps(baseId, {
+    hasError: fieldState.invalid,
+    "aria-invalid": fieldState.invalid,
+  });
 
   return (
-    <FormItem className={className}>
+    <Field className={className} data-invalid={fieldState.invalid}>
       {label && (
-        <FormLabel>
+        <FieldLabel id={ids.labelId} htmlFor={controlA11y.id}>
           {label}
           {required && <span className="text-destructive ml-1">*</span>}
-        </FormLabel>
+        </FieldLabel>
       )}
-      <FormControl>
-        <Combobox
-          options={regionOptions}
-          value={field.value}
-          onValueChange={field.onChange}
-          placeholder={placeholder}
-          searchPlaceholder="Search regions..."
-          emptyText="No region found."
-          disabled={disabled}
-          className="w-full"
-        />
-      </FormControl>
-      <FormMessage />
-    </FormItem>
+      <Combobox
+        options={regionOptions}
+        value={field.value}
+        onValueChange={field.onChange}
+        placeholder={placeholder}
+        searchPlaceholder="Search regions..."
+        emptyText="No region found."
+        disabled={disabled || field.disabled}
+        className="w-full"
+        triggerProps={{ ...controlA11y, ref: field.ref, onBlur: field.onBlur }}
+      />
+      {fieldState.invalid && (
+        <FieldError id={ids.errorId} errors={[fieldState.error]} />
+      )}
+    </Field>
   );
 }
 

@@ -6,7 +6,13 @@ import { useController } from "react-hook-form";
 
 import type { ComboboxOption } from "../compound/combobox";
 import { Combobox } from "../compound/combobox";
-import { FormControl, FormItem, FormLabel, FormMessage } from "../form";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  getFieldControlA11yProps,
+  getFormFieldIds,
+} from "../field";
 
 // Import type from shared location to avoid duplication
 export interface MajorCity {
@@ -60,10 +66,8 @@ export function CitySelect<
   required = false,
   onCitySelect,
 }: CitySelectProps<TFieldValues, TName>) {
-  const {
-    field,
-    fieldState: { error: _error },
-  } = useController({
+  const baseId = React.useId();
+  const { field, fieldState } = useController({
     name,
     control,
     rules: required ? { required: `${label} is required` } : undefined,
@@ -98,34 +102,40 @@ export function CitySelect<
   const selectedCity = React.useMemo(() => {
     return cities.find((city) => city.id === field.value);
   }, [cities, field.value]);
+  const ids = getFormFieldIds(baseId);
+  const controlA11y = getFieldControlA11yProps(baseId, {
+    hasError: fieldState.invalid,
+    "aria-invalid": fieldState.invalid,
+  });
 
   return (
-    <FormItem className={className}>
+    <Field className={className} data-invalid={fieldState.invalid}>
       {label && (
-        <FormLabel>
+        <FieldLabel id={ids.labelId} htmlFor={controlA11y.id}>
           {label}
           {required && <span className="text-destructive ml-1">*</span>}
-        </FormLabel>
+        </FieldLabel>
       )}
-      <FormControl>
-        <Combobox
-          options={cityOptions}
-          value={field.value}
-          onValueChange={handleValueChange}
-          placeholder={placeholder}
-          searchPlaceholder="Search cities..."
-          emptyText="No city found."
-          disabled={disabled}
-          className="w-full"
-        />
-      </FormControl>
+      <Combobox
+        options={cityOptions}
+        value={field.value}
+        onValueChange={handleValueChange}
+        placeholder={placeholder}
+        searchPlaceholder="Search cities..."
+        emptyText="No city found."
+        disabled={disabled || field.disabled}
+        className="w-full"
+        triggerProps={{ ...controlA11y, ref: field.ref, onBlur: field.onBlur }}
+      />
       {selectedCity && (
         <div className="text-muted-foreground mt-1 text-xs">
           {selectedCity.region}, {selectedCity.countryName} •{" "}
           {selectedCity.currency.toUpperCase()}
         </div>
       )}
-      <FormMessage />
-    </FormItem>
+      {fieldState.invalid && (
+        <FieldError id={ids.errorId} errors={[fieldState.error]} />
+      )}
+    </Field>
   );
 }

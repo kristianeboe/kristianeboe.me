@@ -7,7 +7,7 @@ const newsreader = Newsreader({
   variable: "--font-newsreader",
 });
 
-export function SimpleLayout({
+export function SpotlightPageLayout({
   eyebrow,
   title,
   intro,

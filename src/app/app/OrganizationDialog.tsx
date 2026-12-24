@@ -8,7 +8,7 @@ import { Building2, Plus, Users } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -38,7 +38,7 @@ export function OrganizationDialog({ trigger }: OrganizationDialogProps) {
   );
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <DialogRoot open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger || defaultTrigger}</DialogTrigger>
       <DialogContent className="max-w-[425px] sm:mx-auto sm:w-full">
         <DialogHeader className="space-y-3">
@@ -113,6 +113,6 @@ export function OrganizationDialog({ trigger }: OrganizationDialogProps) {
           </Link>
         </div>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

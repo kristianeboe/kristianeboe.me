@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "velite build && next build",
-    "check": "eslint src --max-warnings 0 && tsc --noEmit",
+    "check": "node scripts/check-controls.mjs && eslint src --max-warnings 0 && tsc --noEmit",
     "clean": "rm -rf node_modules .next .turbo .cache .velite .eslintcache bun.lock",
     "reinstall": "bun run clean && bun install",
     "db:generate": "drizzle-kit generate",

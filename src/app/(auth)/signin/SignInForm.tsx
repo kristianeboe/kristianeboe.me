@@ -1,4 +1,7 @@
 "use client";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
@@ -24,14 +27,25 @@ import { useInAppBrowser } from "@/hooks/useInAppBrowser";
 import { ForgotPasswordDialog } from "./ForgotPasswordDialog";
 import { useAnalytics } from "@/contexts/AnalyticsContext";
 
+const schema = z.object({
+  email: z.email({
+    pattern: z.regexes.html5Email,
+    error: "Enter a valid email address.",
+  }),
+  password: z.string().min(8, "Use at least 8 characters."),
+});
+
 export function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isInAppBrowser } = useInAppBrowser();
   const { trackEvent } = useAnalytics();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const form = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: { email: "", password: "" },
+  });
+  const enteredEmail = form.watch("email");
   const [isEmailLoading, setIsEmailLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,8 +58,7 @@ export function SignInForm() {
     searchParams.get("message") === "password_reset_success";
   const emailVerified = searchParams.get("message") === "email_verified";
 
-  const handleSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSignIn = async ({ email, password }: z.output<typeof schema>) => {
     setIsEmailLoading(true);
     setError(null);
     setNeedsEmailVerification(false);
@@ -187,17 +200,19 @@ export function SignInForm() {
                     <p>Please verify your email address before signing in.</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                       <a
-                        href={getEmailInboxUrl(email)}
+                        href={getEmailInboxUrl(enteredEmail)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center rounded-md bg-yellow-100 px-2.5 py-1 text-xs font-medium text-yellow-800 hover:bg-yellow-200"
                       >
-                        Open {getEmailProviderName(email)}
+                        Open {getEmailProviderName(enteredEmail)}
                       </a>
                       <span className="text-yellow-700">or</span>
                       <button
                         type="button"
-                        onClick={() => handleSendVerificationEmail(email)}
+                        onClick={() =>
+                          handleSendVerificationEmail(enteredEmail)
+                        }
                         disabled={resendCooldown > 0}
                         className="cursor-pointer text-xs underline hover:no-underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
                       >
@@ -213,16 +228,16 @@ export function SignInForm() {
                   <SuccessAlert>
                     <p>
                       Verification email sent to{" "}
-                      <strong className="font-semibold">{email}</strong>
+                      <strong className="font-semibold">{enteredEmail}</strong>
                     </p>
                     <div className="mt-2">
                       <a
-                        href={getEmailInboxUrl(email)}
+                        href={getEmailInboxUrl(enteredEmail)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center rounded-md bg-green-100 px-2.5 py-1 text-xs font-medium text-green-800 hover:bg-green-200"
                       >
-                        Open {getEmailProviderName(email)}
+                        Open {getEmailProviderName(enteredEmail)}
                       </a>
                     </div>
                   </SuccessAlert>
@@ -266,18 +281,36 @@ export function SignInForm() {
                   </span>
                 </div>
 
-                <form onSubmit={handleSignIn} className="space-y-4">
+                <form
+                  method="post"
+                  noValidate
+                  onSubmit={form.handleSubmit(handleSignIn)}
+                  className="space-y-4"
+                >
                   <div className="space-y-2">
                     <Label htmlFor="email">Email</Label>
                     <Input
                       id="email"
                       type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
                       placeholder="me@example.com"
                       required
                       disabled={isEmailLoading}
+                      autoComplete="email"
+                      {...form.register("email")}
+                      aria-invalid={!!form.formState.errors.email}
+                      aria-describedby={
+                        form.formState.errors.email ? "email-error" : undefined
+                      }
                     />
+                    {form.formState.errors.email && (
+                      <span
+                        role="alert"
+                        className="text-destructive text-sm"
+                        id="email-error"
+                      >
+                        {form.formState.errors.email.message}
+                      </span>
+                    )}
                   </div>
 
                   <div className="space-y-2">
@@ -285,12 +318,27 @@ export function SignInForm() {
                     <Input
                       id="password"
                       type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
                       required
                       minLength={8}
                       disabled={isEmailLoading}
+                      autoComplete="current-password"
+                      {...form.register("password")}
+                      aria-invalid={!!form.formState.errors.password}
+                      aria-describedby={
+                        form.formState.errors.password
+                          ? "password-error"
+                          : undefined
+                      }
                     />
+                    {form.formState.errors.password && (
+                      <span
+                        role="alert"
+                        className="text-destructive text-sm"
+                        id="password-error"
+                      >
+                        {form.formState.errors.password.message}
+                      </span>
+                    )}
                     <div className="text-right">
                       <button
                         type="button"
@@ -367,7 +415,7 @@ export function SignInForm() {
       <ForgotPasswordDialog
         open={isForgotPasswordOpen}
         onOpenChange={setIsForgotPasswordOpen}
-        defaultEmail={email}
+        defaultEmail={enteredEmail}
       />
     </>
   );

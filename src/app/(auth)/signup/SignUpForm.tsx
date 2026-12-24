@@ -1,4 +1,7 @@
 "use client";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -20,22 +23,40 @@ import { InAppBrowserAlert } from "../components/InAppBrowserAlert";
 import { useInAppBrowser } from "@/hooks/useInAppBrowser";
 import { useAnalytics } from "@/contexts/AnalyticsContext";
 
+const schema = z.object({
+  name: z.string().trim().min(1, "Enter your name."),
+  email: z.email({
+    pattern: z.regexes.html5Email,
+    error: "Enter a valid email address.",
+  }),
+  password: z.string().min(8, "Use at least 8 characters."),
+});
+
 export function SignUpForm() {
   const searchParams = useSearchParams();
   const { isInAppBrowser } = useInAppBrowser();
   const { trackEvent } = useAnalytics();
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState(searchParams.get("email") || "");
-  const [password, setPassword] = useState("");
+  const form = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: "",
+      email: searchParams.get("email") || "",
+      password: "",
+    },
+  });
+  const enteredEmail = form.watch("email");
   const [isEmailLoading, setIsEmailLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [emailVerificationSent, setEmailVerificationSent] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async ({
+    name,
+    email,
+    password,
+  }: z.output<typeof schema>) => {
     setIsEmailLoading(true);
     setError(null);
     setEmailVerificationSent(false);
@@ -111,13 +132,13 @@ export function SignUpForm() {
     if (resendCooldown > 0) return;
 
     const callbackURL = getCallbackURL(searchParams, {
-      includeEmail: email,
+      includeEmail: enteredEmail,
       isNewSignup: true,
     });
 
     try {
       await authClient.sendVerificationEmail({
-        email,
+        email: enteredEmail,
         callbackURL,
       });
       toast.success("Verification email sent!");
@@ -153,16 +174,16 @@ export function SignUpForm() {
         <SuccessAlert>
           <p>
             Verification email sent to{" "}
-            <strong className="font-semibold">{email}</strong>
+            <strong className="font-semibold">{enteredEmail}</strong>
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             <a
-              href={getEmailInboxUrl(email)}
+              href={getEmailInboxUrl(enteredEmail)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center rounded-md bg-green-100 px-2.5 py-1 text-xs font-medium text-green-800 hover:bg-green-200"
             >
-              Open {getEmailProviderName(email)}
+              Open {getEmailProviderName(enteredEmail)}
             </a>
             <span className="text-green-700">or</span>
             <button
@@ -218,18 +239,36 @@ export function SignUpForm() {
           </span>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form
+          method="post"
+          noValidate
+          onSubmit={form.handleSubmit(handleSubmit)}
+          className="space-y-4"
+        >
           <div className="space-y-2">
             <Label htmlFor="name">Name</Label>
             <Input
               id="name"
               type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
               placeholder="John Doe"
               required
               disabled={isEmailLoading}
+              autoComplete="name"
+              {...form.register("name")}
+              aria-invalid={!!form.formState.errors.name}
+              aria-describedby={
+                form.formState.errors.name ? "name-error" : undefined
+              }
             />
+            {form.formState.errors.name && (
+              <span
+                role="alert"
+                className="text-destructive text-sm"
+                id="name-error"
+              >
+                {form.formState.errors.name.message}
+              </span>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -237,12 +276,25 @@ export function SignUpForm() {
             <Input
               id="email"
               type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
               placeholder="me@example.com"
               required
               disabled={isEmailLoading}
+              autoComplete="email"
+              {...form.register("email")}
+              aria-invalid={!!form.formState.errors.email}
+              aria-describedby={
+                form.formState.errors.email ? "email-error" : undefined
+              }
             />
+            {form.formState.errors.email && (
+              <span
+                role="alert"
+                className="text-destructive text-sm"
+                id="email-error"
+              >
+                {form.formState.errors.email.message}
+              </span>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -250,12 +302,25 @@ export function SignUpForm() {
             <Input
               id="password"
               type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
               required
               minLength={8}
               disabled={isEmailLoading}
+              autoComplete="new-password"
+              {...form.register("password")}
+              aria-invalid={!!form.formState.errors.password}
+              aria-describedby={
+                form.formState.errors.password ? "password-error" : undefined
+              }
             />
+            {form.formState.errors.password && (
+              <span
+                role="alert"
+                className="text-destructive text-sm"
+                id="password-error"
+              >
+                {form.formState.errors.password.message}
+              </span>
+            )}
             <p className="text-muted-foreground text-xs">
               At least 8 characters
             </p>

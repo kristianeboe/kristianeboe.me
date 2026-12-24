@@ -10,7 +10,7 @@ import { Badge } from "../badge";
 import { Button } from "../button";
 import { Card, CardContent } from "../card";
 import { toast } from "../toast";
-import { optimizeImage, shouldOptimizeImage } from "./SimpleImageOptimization";
+import { optimizeImage, shouldOptimizeImage } from "./image-optimization";
 
 // Types
 export interface ImageUploadProps {

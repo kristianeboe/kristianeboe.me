@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 
 import { saveCookieChoice, useCookieChoice } from "./cookie-choice";
@@ -95,7 +95,7 @@ export function CookieSettingsDialog({
   };
   const value = draft ?? initial;
   return (
-    <SimpleDialog
+    <Dialog
       returnFocusRef={returnFocusRef}
       open={open}
       onOpenChange={(next) => {
@@ -114,7 +114,7 @@ export function CookieSettingsDialog({
       }
     >
       <CookieOptions value={value} onChange={setDraft} />
-    </SimpleDialog>
+    </Dialog>
   );
 }
 

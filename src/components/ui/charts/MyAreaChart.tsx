@@ -21,13 +21,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "../chart";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../select";
+import { Select } from "../select";
 import { cn } from "../lib/utils";
 
 export interface AreaChartDataPoint {
@@ -370,25 +364,14 @@ export function MyAreaChart({
           )}
 
           {enableTimeFilter && (
-            <Select value={timeRange} onValueChange={handleTimeRangeChange}>
-              <SelectTrigger
-                className="hidden w-[160px] rounded-lg sm:ml-auto sm:flex"
-                aria-label="Select time range"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                {timeRangeOptions.map((option) => (
-                  <SelectItem
-                    key={option.value}
-                    value={option.value}
-                    className="rounded-lg"
-                  >
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Select
+              options={timeRangeOptions}
+              value={timeRange}
+              onValueChange={handleTimeRangeChange}
+              aria-label="Select time range"
+              className="hidden w-[160px] rounded-lg sm:ml-auto sm:flex"
+              contentClassName="rounded-xl"
+            />
           )}
         </CardHeader>
       )}

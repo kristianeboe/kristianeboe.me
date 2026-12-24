@@ -6,7 +6,7 @@ import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 
 import { cn } from "./lib/utils";
 
-function Select({
+function SelectRoot({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
   return <SelectPrimitive.Root data-slot="select" {...props} />;
@@ -175,7 +175,7 @@ function SelectScrollDownButton({
 }
 
 export {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectGroup,
   SelectItem,
@@ -187,40 +187,63 @@ export {
   SelectValue,
 };
 
-// SimpleSelect - A less verbose way to create selects
-type SimpleSelectOption = {
-  value: string;
+type SelectOption<T extends string> = {
+  value: T;
   label: string;
   disabled?: boolean;
 };
 
-type SimpleSelectProps = {
-  options: SimpleSelectOption[];
-  value?: string;
-  onValueChange?: (value: string) => void;
+type SelectProps<T extends string> = {
+  options: readonly SelectOption<T>[];
+  value?: T;
+  defaultValue?: T;
+  onValueChange?: (value: T) => void;
+  name?: string;
+  required?: boolean;
   placeholder?: string;
+  contentClassName?: string;
   className?: string;
   size?: "sm" | "default";
   disabled?: boolean;
-  "aria-label"?: string;
-};
+} & Pick<
+  React.ComponentProps<typeof SelectTrigger>,
+  | "id"
+  | "ref"
+  | "onBlur"
+  | "aria-label"
+  | "aria-labelledby"
+  | "aria-describedby"
+  | "aria-invalid"
+>;
 
-export function SimpleSelect({
+export function Select<T extends string = string>({
   options,
   value,
+  defaultValue,
   onValueChange,
+  name,
+  required,
   placeholder = "Select an option",
-  className,
-  size = "default",
-  disabled = false,
-  "aria-label": ariaLabel,
-}: SimpleSelectProps) {
+  disabled,
+  contentClassName,
+  ...triggerProps
+}: SelectProps<T>) {
   return (
-    <Select value={value} onValueChange={onValueChange} disabled={disabled}>
-      <SelectTrigger className={className} size={size} aria-label={ariaLabel}>
+    <SelectRoot
+      value={value}
+      defaultValue={defaultValue}
+      name={name}
+      required={required}
+      onValueChange={(next) => {
+        const option = options.find((item) => item.value === next);
+        if (option) onValueChange?.(option.value);
+      }}
+      disabled={disabled}
+    >
+      <SelectTrigger {...triggerProps}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className={contentClassName}>
         {options.map((option) => (
           <SelectItem
             key={option.value}
@@ -231,6 +254,6 @@ export function SimpleSelect({
           </SelectItem>
         ))}
       </SelectContent>
-    </Select>
+    </SelectRoot>
   );
 }

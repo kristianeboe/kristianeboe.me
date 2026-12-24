@@ -1,4 +1,7 @@
 "use client";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -10,36 +13,35 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { authClient } from "@/server/better-auth/client";
 
+const schema = z
+  .object({
+    password: z.string().min(8, "Use at least 8 characters."),
+    confirmPassword: z.string().min(1, "Confirm your password."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match.",
+  });
+
 export function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
 
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const form = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: { password: "", confirmPassword: "" },
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async ({ password }: z.output<typeof schema>) => {
     setIsLoading(true);
     setError(null);
 
     if (!token) {
       setError("Invalid or missing reset token");
-      setIsLoading(false);
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      setIsLoading(false);
-      return;
-    }
-
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters");
       setIsLoading(false);
       return;
     }
@@ -112,19 +114,37 @@ export function ResetPasswordForm() {
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form
+        method="post"
+        noValidate
+        onSubmit={form.handleSubmit(handleSubmit)}
+        className="space-y-4"
+      >
         <div className="space-y-2">
           <Label htmlFor="password">New Password</Label>
           <Input
             id="password"
             type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
             required
             minLength={8}
             disabled={isLoading}
+            autoComplete="new-password"
+            {...form.register("password")}
+            aria-invalid={!!form.formState.errors.password}
+            aria-describedby={
+              form.formState.errors.password ? "password-error" : undefined
+            }
           />
+          {form.formState.errors.password && (
+            <span
+              role="alert"
+              className="text-destructive text-sm"
+              id="password-error"
+            >
+              {form.formState.errors.password.message}
+            </span>
+          )}
           <p className="text-xs text-gray-500">At least 8 characters</p>
         </div>
 
@@ -133,13 +153,28 @@ export function ResetPasswordForm() {
           <Input
             id="confirmPassword"
             type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
             placeholder="••••••••"
             required
             minLength={8}
             disabled={isLoading}
+            autoComplete="new-password"
+            {...form.register("confirmPassword")}
+            aria-invalid={!!form.formState.errors.confirmPassword}
+            aria-describedby={
+              form.formState.errors.confirmPassword
+                ? "confirmPassword-error"
+                : undefined
+            }
           />
+          {form.formState.errors.confirmPassword && (
+            <span
+              role="alert"
+              className="text-destructive text-sm"
+              id="confirmPassword-error"
+            >
+              {form.formState.errors.confirmPassword.message}
+            </span>
+          )}
         </div>
 
         <Button

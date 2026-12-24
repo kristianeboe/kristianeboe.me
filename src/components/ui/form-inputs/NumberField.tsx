@@ -1,16 +1,17 @@
 "use client";
 
-import type * as React from "react";
+import * as React from "react";
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
-import { useController } from "react-hook-form";
+import { useController, useWatch } from "react-hook-form";
 
 import {
-  FormControl,
-  FormDescription,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "../form";
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  getFieldControlA11yProps,
+  getFormFieldIds,
+} from "../field";
 import { Input } from "../input";
 
 interface NumberFieldProps<
@@ -52,10 +53,11 @@ export function NumberField<
   currency,
   thousandSeparator = true,
 }: NumberFieldProps<TFieldValues, TName>) {
-  const {
-    field,
-    fieldState: { error: _error },
-  } = useController({
+  const baseId = React.useId();
+  // A cleared optional number must stay undefined. Controller alone can
+  // fall back to the original default when the user deletes a prefill.
+  const currentValue = useWatch({ control, name, exact: true });
+  const { field, fieldState } = useController({
     name,
     control,
     rules: {
@@ -71,84 +73,122 @@ export function NumberField<
     },
   });
 
-  // Format number for display (with thousand separators if enabled)
-  const formatNumber = (value: number | undefined): string => {
-    if (value === undefined || isNaN(value)) return "";
-
-    if (thousandSeparator) {
-      return value.toLocaleString(undefined, {
-        minimumFractionDigits: allowDecimals ? 0 : 0,
-        maximumFractionDigits: allowDecimals ? 2 : 0,
-      });
-    }
-
-    return allowDecimals ? value.toString() : Math.floor(value).toString();
-  };
-
-  // Parse display string back to number
-  const parseNumber = (value: string): number | undefined => {
-    if (!value.trim()) return undefined;
-
-    // Remove thousand separators and currency symbols
-    const cleanValue = value.replace(/[,\s$€£¥₹]/g, "");
-    const parsed = allowDecimals
-      ? parseFloat(cleanValue)
-      : parseInt(cleanValue, 10);
-
-    return isNaN(parsed) ? undefined : parsed;
-  };
-
-  // Handle input change
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawValue = e.target.value;
-    const numericValue = parseNumber(rawValue);
-    field.onChange(numericValue);
-  };
-
-  // Handle blur to reformat the display
-  const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
-    const numericValue = parseNumber(e.target.value);
-    if (numericValue !== undefined) {
-      // Update the input display with formatted value
-      e.target.value = formatNumber(numericValue);
-    }
-    field.onBlur();
-  };
-
-  const displayValue = formatNumber(field.value);
+  const ids = getFormFieldIds(baseId);
+  const controlA11y = getFieldControlA11yProps(baseId, {
+    hasDescription: Boolean(description),
+    hasError: fieldState.invalid,
+    "aria-invalid": fieldState.invalid,
+  });
 
   return (
-    <FormItem className={className}>
+    <Field className={className} data-invalid={fieldState.invalid}>
       {label && (
-        <FormLabel>
+        <FieldLabel id={ids.labelId} htmlFor={controlA11y.id}>
           {label}
           {required && <span className="text-destructive ml-1">*</span>}
-        </FormLabel>
+        </FieldLabel>
       )}
-      <FormControl>
-        <div className="relative">
-          {currency && (
-            <div className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
-              {currency}
-            </div>
-          )}
-          <Input
-            type="text"
-            inputMode="numeric"
-            placeholder={placeholder}
-            disabled={disabled}
-            defaultValue={displayValue}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            min={min}
-            max={max}
-            step={step}
-            className={currency ? "pl-8" : undefined}
-          />
-        </div>
-      </FormControl>
-      {description && <FormDescription>{description}</FormDescription>}
-      <FormMessage />
-    </FormItem>
+      <NumberInput
+        {...controlA11y}
+        field={{ ...field, value: currentValue }}
+        aria-required={required}
+        placeholder={placeholder}
+        disabled={disabled || field.disabled}
+        min={min}
+        max={max}
+        step={step}
+        allowDecimals={allowDecimals}
+        currency={currency}
+        thousandSeparator={thousandSeparator}
+      />
+      {description && (
+        <FieldDescription id={ids.descriptionId}>
+          {description}
+        </FieldDescription>
+      )}
+      {fieldState.invalid && (
+        <FieldError id={ids.errorId} errors={[fieldState.error]} />
+      )}
+    </Field>
+  );
+}
+
+// Presets and direct entry share one RHF registration. Only the transient
+// text (e.g. "-" or "1.") belongs to the input. RHF owns the number.
+export function NumberInput({
+  field,
+  currency,
+  allowDecimals,
+  thousandSeparator,
+  ...props
+}: Pick<
+  React.ComponentProps<"input">,
+  "id" | "placeholder" | "disabled" | "min" | "max" | "step"
+> &
+  React.AriaAttributes & {
+    field: {
+      value: unknown;
+      name: string;
+      ref: React.RefCallback<HTMLInputElement>;
+      onChange: (value: number | undefined) => void;
+      onBlur: () => void;
+    };
+    currency?: string;
+    allowDecimals: boolean;
+    thousandSeparator: boolean;
+  }) {
+  const [draft, setDraft] = React.useState<{
+    text: string;
+    value: number | undefined;
+  }>();
+  const value =
+    typeof field.value === "number" && Number.isFinite(field.value)
+      ? field.value
+      : undefined;
+  if (draft && draft.value !== value) setDraft(undefined);
+  const display =
+    value === undefined
+      ? ""
+      : value.toLocaleString("en-US", {
+          useGrouping: thousandSeparator,
+          maximumFractionDigits: 20,
+        });
+
+  return (
+    <div className="relative">
+      {currency && (
+        <span
+          aria-hidden="true"
+          className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+        >
+          {currency}
+        </span>
+      )}
+      <Input
+        {...props}
+        type="text"
+        name={field.name}
+        ref={field.ref}
+        inputMode={allowDecimals ? "decimal" : "numeric"}
+        value={draft?.text ?? display}
+        onChange={(event) => {
+          const text = event.target.value.replace(/[$€£¥₹\s]/g, "");
+          const normalized = text.replaceAll(",", "");
+          if (
+            !(allowDecimals ? /^-?\d*(?:\.\d*)?$/ : /^-?\d*$/).test(normalized)
+          )
+            return;
+          const next = /\d/.test(normalized) ? Number(normalized) : undefined;
+          if (next !== undefined && !Number.isFinite(next)) return;
+          setDraft({ text, value: next });
+          field.onChange(next);
+        }}
+        onBlur={() => {
+          setDraft(undefined);
+          field.onBlur();
+        }}
+        className={currency ? "pl-8" : undefined}
+      />
+    </div>
   );
 }

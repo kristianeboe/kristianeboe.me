@@ -9,7 +9,7 @@ import { Mail } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -26,13 +26,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 
 import { useTRPC } from "@/trpc/react";
@@ -89,7 +83,7 @@ export function OrganizationInviteDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <DialogRoot open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {children || <Button>Invite Member</Button>}
       </DialogTrigger>
@@ -134,20 +128,19 @@ export function OrganizationInviteDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Role</FormLabel>
-                  <Select
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a role" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="member">Member</SelectItem>
-                      <SelectItem value="admin">Admin</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <FormControl>
+                    <Select
+                      options={[
+                        { value: "member", label: "Member" },
+                        { value: "admin", label: "Admin" },
+                      ]}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      placeholder="Select a role"
+                    />
+                  </FormControl>
                   <FormDescription>
                     Admins can manage members and organization settings
                   </FormDescription>
@@ -177,6 +170,6 @@ export function OrganizationInviteDialog({
           </form>
         </Form>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

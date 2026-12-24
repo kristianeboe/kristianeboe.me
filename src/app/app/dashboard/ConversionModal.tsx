@@ -1,4 +1,7 @@
 "use client";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -17,10 +20,30 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { authClient } from "@/server/better-auth/client";
 import { useAnalytics } from "@/contexts/AnalyticsContext";
+
+const credentials = z.object({
+  username: z.string().min(1, "Enter your username."),
+  password: z.string().min(1, "Enter your password."),
+});
+const registration = credentials.extend({
+  username: z
+    .string()
+    .min(3, "Use at least 3 characters.")
+    .max(32, "Use at most 32 characters."),
+  password: z.string().min(8, "Use at least 8 characters."),
+  name: z.string(),
+  email: z.union([
+    z.literal(""),
+    z.email({
+      pattern: z.regexes.html5Email,
+      error: "Enter a valid email address.",
+    }),
+  ]),
+});
 
 interface ConversionModalProps {
   open: boolean;
@@ -56,12 +79,16 @@ export function ConversionModal({
   };
 
   // Create account form fields
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState(
-    initialEmail ?? generateUniqueAnonymousEmail(),
-  );
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const create = useForm({
+    resolver: zodResolver(registration),
+    defaultValues: {
+      name: "",
+      email: initialEmail ?? "",
+      username: "",
+      password: "",
+    },
+  });
+  const username = create.watch("username");
   const [showEmailField, setShowEmailField] = useState(!!initialEmail);
 
   // Username availability checking
@@ -71,8 +98,10 @@ export function ConversionModal({
   const [checkingUsername, setCheckingUsername] = useState(false);
 
   // Sign in form fields
-  const [signinUsername, setSigninUsername] = useState("");
-  const [signinPassword, setSigninPassword] = useState("");
+  const signIn = useForm({
+    resolver: zodResolver(credentials),
+    defaultValues: { username: "", password: "" },
+  });
 
   // Track when conversion modal opens
   useEffect(() => {
@@ -107,8 +136,13 @@ export function ConversionModal({
     return () => clearTimeout(timer);
   }, [username]);
 
-  const handleCreateAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateAccount = async ({
+    username,
+    password,
+    name,
+    email: contact,
+  }: z.output<typeof registration>) => {
+    const email = contact || generateUniqueAnonymousEmail();
     setIsLoading(true);
     setError(null);
 
@@ -142,8 +176,10 @@ export function ConversionModal({
     }
   };
 
-  const handleSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSignIn = async ({
+    username: signinUsername,
+    password: signinPassword,
+  }: z.output<typeof credentials>) => {
     setIsLoading(true);
     setError(null);
 
@@ -185,12 +221,13 @@ export function ConversionModal({
     }
 
     setError(null);
-    setName("");
-    setEmail(initialEmail ?? generateUniqueAnonymousEmail());
-    setUsername("");
-    setPassword("");
-    setSigninUsername("");
-    setSigninPassword("");
+    create.reset({
+      username: "",
+      password: "",
+      email: initialEmail ?? "",
+      name: "",
+    });
+    signIn.reset();
     setActiveTab("create");
     setUsernameAvailable(null);
     setCheckingUsername(false);
@@ -199,7 +236,7 @@ export function ConversionModal({
   };
 
   return (
-    <SimpleDialog
+    <Dialog
       open={open}
       onOpenChange={handleClose}
       title="Create a free account"
@@ -241,7 +278,12 @@ export function ConversionModal({
 
           {/* Create Account Tab */}
           <TabsContent value="create" className="mt-4 space-y-4">
-            <form onSubmit={handleCreateAccount} className="space-y-4">
+            <form
+              method="post"
+              noValidate
+              onSubmit={create.handleSubmit(handleCreateAccount)}
+              className="space-y-4"
+            >
               {/* Username field with availability indicator */}
               <div className="space-y-2">
                 <Label htmlFor="username" className="flex items-center gap-2">
@@ -268,14 +310,21 @@ export function ConversionModal({
                 <Input
                   id="username"
                   type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  {...create.register("username")}
+                  aria-invalid={
+                    !!create.formState.errors.username ||
+                    usernameAvailable === false
+                  }
+                  aria-describedby={
+                    create.formState.errors.username
+                      ? "conversion-username-error"
+                      : undefined
+                  }
                   required
                   minLength={3}
                   maxLength={32}
                   placeholder="cooluser123"
                   disabled={isLoading}
-                  aria-invalid={usernameAvailable === false}
                   className={
                     usernameAvailable === false
                       ? "border-destructive focus-visible:ring-destructive"
@@ -283,7 +332,16 @@ export function ConversionModal({
                         ? "border-green-600 focus-visible:ring-green-600"
                         : ""
                   }
-                />
+                />{" "}
+                {create.formState.errors.username && (
+                  <span
+                    id="conversion-username-error"
+                    className="text-destructive text-sm"
+                    role="alert"
+                  >
+                    {create.formState.errors.username.message}
+                  </span>
+                )}
               </div>
 
               {/* Password field */}
@@ -292,13 +350,27 @@ export function ConversionModal({
                 <Input
                   id="password"
                   type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  {...create.register("password")}
+                  aria-invalid={!!create.formState.errors.password}
+                  aria-describedby={
+                    create.formState.errors.password
+                      ? "conversion-password-error"
+                      : undefined
+                  }
                   required
                   minLength={8}
                   placeholder="••••••••"
                   disabled={isLoading}
-                />
+                />{" "}
+                {create.formState.errors.password && (
+                  <span
+                    id="conversion-password-error"
+                    className="text-destructive text-sm"
+                    role="alert"
+                  >
+                    {create.formState.errors.password.message}
+                  </span>
+                )}
               </div>
 
               {/* Name field (optional) */}
@@ -309,11 +381,25 @@ export function ConversionModal({
                 <Input
                   id="name"
                   type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  {...create.register("name")}
+                  aria-invalid={!!create.formState.errors.name}
+                  aria-describedby={
+                    create.formState.errors.name
+                      ? "conversion-name-error"
+                      : undefined
+                  }
                   placeholder="Your name"
                   disabled={isLoading}
-                />
+                />{" "}
+                {create.formState.errors.name && (
+                  <span
+                    id="conversion-name-error"
+                    className="text-destructive text-sm"
+                    role="alert"
+                  >
+                    {create.formState.errors.name.message}
+                  </span>
+                )}
               </div>
 
               {/* Email field (collapsible) */}
@@ -342,17 +428,31 @@ export function ConversionModal({
                   <Input
                     id="email"
                     type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    {...create.register("email")}
+                    aria-invalid={!!create.formState.errors.email}
+                    aria-describedby={
+                      create.formState.errors.email
+                        ? "conversion-email-error"
+                        : undefined
+                    }
                     placeholder="your.email@example.com"
                     disabled={isLoading}
                     className="text-sm"
-                  />
+                  />{" "}
+                  {create.formState.errors.email && (
+                    <span
+                      id="conversion-email-error"
+                      className="text-destructive text-sm"
+                      role="alert"
+                    >
+                      {create.formState.errors.email.message}
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
                       setShowEmailField(false);
-                      setEmail(generateUniqueAnonymousEmail());
+                      create.resetField("email", { defaultValue: "" });
                     }}
                     className="text-muted-foreground text-xs hover:underline"
                   >
@@ -376,18 +476,37 @@ export function ConversionModal({
 
           {/* Sign In Tab */}
           <TabsContent value="signin" className="mt-4 space-y-4">
-            <form onSubmit={handleSignIn} className="space-y-4">
+            <form
+              method="post"
+              noValidate
+              onSubmit={signIn.handleSubmit(handleSignIn)}
+              className="space-y-4"
+            >
               <div className="space-y-2">
                 <Label htmlFor="signin-username">Username</Label>
                 <Input
                   id="signin-username"
                   type="text"
-                  value={signinUsername}
-                  onChange={(e) => setSigninUsername(e.target.value)}
+                  {...signIn.register("username")}
+                  aria-invalid={!!signIn.formState.errors.username}
+                  aria-describedby={
+                    signIn.formState.errors.username
+                      ? "conversion-signinUsername-error"
+                      : undefined
+                  }
                   required
                   placeholder="cooluser123"
                   disabled={isLoading}
-                />
+                />{" "}
+                {signIn.formState.errors.username && (
+                  <span
+                    id="conversion-signinUsername-error"
+                    className="text-destructive text-sm"
+                    role="alert"
+                  >
+                    {signIn.formState.errors.username.message}
+                  </span>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -395,12 +514,26 @@ export function ConversionModal({
                 <Input
                   id="signin-password"
                   type="password"
-                  value={signinPassword}
-                  onChange={(e) => setSigninPassword(e.target.value)}
+                  {...signIn.register("password")}
+                  aria-invalid={!!signIn.formState.errors.password}
+                  aria-describedby={
+                    signIn.formState.errors.password
+                      ? "conversion-signinPassword-error"
+                      : undefined
+                  }
                   required
                   placeholder="••••••••"
                   disabled={isLoading}
-                />
+                />{" "}
+                {signIn.formState.errors.password && (
+                  <span
+                    id="conversion-signinPassword-error"
+                    className="text-destructive text-sm"
+                    role="alert"
+                  >
+                    {signIn.formState.errors.password.message}
+                  </span>
+                )}
               </div>
 
               <Button type="submit" className="w-full" disabled={isLoading}>
@@ -418,6 +551,6 @@ export function ConversionModal({
           Maybe later
         </button>
       </div>
-    </SimpleDialog>
+    </Dialog>
   );
 }

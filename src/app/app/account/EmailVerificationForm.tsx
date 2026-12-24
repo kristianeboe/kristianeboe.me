@@ -1,4 +1,7 @@
 "use client";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Mail, ShieldCheck } from "lucide-react";
@@ -10,12 +13,23 @@ import { Label } from "@/components/ui/label";
 import { useTRPC } from "@/trpc/react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
+const schema = z.object({
+  newEmail: z.email({
+    pattern: z.regexes.html5Email,
+    error: "Enter a valid email address.",
+  }),
+});
+
 export function EmailVerificationForm() {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const { data: user } = useQuery(trpc.user.me.queryOptions());
 
-  const [newEmail, setNewEmail] = useState("");
+  const form = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: { newEmail: "" },
+  });
+  const { reset } = form;
   const [showUpdateForm, setShowUpdateForm] = useState(false);
 
   const isAnonymousEmail = user?.email?.includes("@anonymous.example.com");
@@ -25,7 +39,7 @@ export function EmailVerificationForm() {
     trpc.user.updateEmail.mutationOptions({
       onSuccess: () => {
         void queryClient.invalidateQueries(trpc.user.me.queryOptions());
-        setNewEmail("");
+        reset();
         setShowUpdateForm(false);
       },
     }),
@@ -35,8 +49,7 @@ export function EmailVerificationForm() {
     trpc.user.sendVerificationEmail.mutationOptions(),
   );
 
-  const handleUpdateEmail = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleUpdateEmail = ({ newEmail }: z.output<typeof schema>) => {
     if (newEmail) {
       updateEmail.mutate({ email: newEmail });
     }
@@ -130,7 +143,11 @@ export function EmailVerificationForm() {
             {isAnonymousEmail ? "Add Real Email" : "Update Email"}
           </Button>
         ) : (
-          <form onSubmit={handleUpdateEmail} className="space-y-3">
+          <form
+            noValidate
+            onSubmit={form.handleSubmit(handleUpdateEmail)}
+            className="space-y-3"
+          >
             <div className="space-y-2">
               <Label htmlFor="new-email">
                 {isAnonymousEmail ? "New Email Address" : "Update Email"}
@@ -138,11 +155,24 @@ export function EmailVerificationForm() {
               <Input
                 id="new-email"
                 type="email"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="you@example.com"
                 required
+                autoComplete="email"
+                {...form.register("newEmail")}
+                aria-invalid={!!form.formState.errors.newEmail}
+                aria-describedby={
+                  form.formState.errors.newEmail ? "newEmail-error" : undefined
+                }
               />
+              {form.formState.errors.newEmail && (
+                <span
+                  role="alert"
+                  className="text-destructive text-sm"
+                  id="newEmail-error"
+                >
+                  {form.formState.errors.newEmail.message}
+                </span>
+              )}
               <p className="text-muted-foreground text-xs">
                 You&apos;ll need to verify the new email address.
               </p>
@@ -161,7 +191,7 @@ export function EmailVerificationForm() {
                 variant="outline"
                 onClick={() => {
                   setShowUpdateForm(false);
-                  setNewEmail("");
+                  reset();
                 }}
               >
                 Cancel

@@ -1,8 +1,9 @@
 "use client";
+import { useWatch } from "react-hook-form";
 
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
 import * as React from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { parseDate } from "chrono-node";
 import { format } from "date-fns";
 import { CalendarIcon } from "lucide-react";
@@ -14,13 +15,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 
 import { cn } from "../lib/utils";
 import {
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "../form";
+  Controller,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  getFieldControlA11yProps,
+  getFormFieldIds,
+} from "../field";
 
 interface DatePickerFieldProps<
   TFieldValues extends FieldValues = FieldValues,
@@ -57,55 +59,75 @@ export function DatePickerField<
   fromYear,
   toYear,
 }: DatePickerFieldProps<TFieldValues, TName>) {
+  const baseId = React.useId();
+  const currentValue = useWatch({ control, name, exact: true });
   return (
-    <FormField
+    <Controller
       control={control}
       name={name}
-      render={({ field }) => (
-        <FormItem className={cn("flex flex-col", className)}>
-          {label && (
-            <FormLabel>
-              {label}
-              {required && <span className="text-destructive ml-1">*</span>}
-            </FormLabel>
-          )}
-          <Popover>
-            <PopoverTrigger asChild>
-              <FormControl>
+      render={({ field, fieldState }) => {
+        const ids = getFormFieldIds(baseId);
+        const controlA11y = getFieldControlA11yProps(baseId, {
+          hasDescription: Boolean(description),
+          hasError: fieldState.invalid,
+          "aria-invalid": fieldState.invalid,
+        });
+        return (
+          <Field
+            className={cn("flex flex-col", className)}
+            data-invalid={fieldState.invalid}
+          >
+            {label && (
+              <FieldLabel id={ids.labelId} htmlFor={controlA11y.id}>
+                {label}
+                {required && <span className="text-destructive ml-1">*</span>}
+              </FieldLabel>
+            )}
+            <Popover>
+              <PopoverTrigger asChild>
                 <Button
+                  {...controlA11y}
+                  type="button"
+                  ref={field.ref}
+                  onBlur={field.onBlur}
                   variant="outline"
                   className={cn(
                     "w-full justify-between pl-3 text-left font-normal",
-                    !field.value && "text-muted-foreground",
+                    !currentValue && "text-muted-foreground",
                   )}
-                  disabled={disabled}
+                  disabled={disabled || field.disabled}
                 >
-                  {field.value ? (
-                    format(field.value, "PPP")
+                  {currentValue ? (
+                    format(currentValue, "PPP")
                   ) : (
                     <span>{placeholder}</span>
                   )}
                   <CalendarIcon className="h-4 w-4 opacity-50" />
                 </Button>
-              </FormControl>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="single"
-                selected={field.value}
-                onSelect={field.onChange}
-                disabled={disabledDates}
-                captionLayout={captionLayout}
-                fromYear={fromYear}
-                toYear={toYear}
-                initialFocus
-              />
-            </PopoverContent>
-          </Popover>
-          {description && <FormDescription>{description}</FormDescription>}
-          <FormMessage />
-        </FormItem>
-      )}
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={currentValue}
+                  onSelect={field.onChange}
+                  disabled={disabledDates}
+                  captionLayout={captionLayout}
+                  fromYear={fromYear}
+                  toYear={toYear}
+                />
+              </PopoverContent>
+            </Popover>
+            {description && (
+              <FieldDescription id={ids.descriptionId}>
+                {description}
+              </FieldDescription>
+            )}
+            {fieldState.invalid && (
+              <FieldError id={ids.errorId} errors={[fieldState.error]} />
+            )}
+          </Field>
+        );
+      }}
     />
   );
 }
@@ -130,6 +152,10 @@ interface NaturalDatePickerFieldProps<
 // Internal component to handle the natural date picker logic
 interface NaturalDatePickerInputProps {
   field: {
+    name: string;
+    disabled?: boolean;
+    ref: React.RefCallback<HTMLInputElement>;
+    onBlur: () => void;
     value: Date | undefined;
     onChange: (value: Date | undefined) => void;
   };
@@ -138,6 +164,7 @@ interface NaturalDatePickerInputProps {
   disabledDates?: (date: Date) => boolean;
   fromYear?: number;
   toYear?: number;
+  controlA11y: ReturnType<typeof getFieldControlA11yProps>;
 }
 
 function NaturalDatePickerInput({
@@ -147,66 +174,59 @@ function NaturalDatePickerInput({
   disabledDates,
   fromYear,
   toYear,
+  controlA11y,
 }: NaturalDatePickerInputProps) {
   const [open, setOpen] = useState(false);
-  const [inputValue, setInputValue] = useState("");
-
-  // Sync input value with field value
-  useEffect(() => {
-    if (field.value) {
-      setInputValue(format(field.value, "PPP"));
-    } else if (inputValue) {
-      setInputValue("");
-    }
-  }, [field.value, inputValue]);
+  const [draft, setDraft] = useState<{ text: string; date?: Date }>();
+  if (draft && draft.date?.getTime() !== field.value?.getTime())
+    setDraft(undefined);
+  const inputValue =
+    draft?.text ?? (field.value ? format(field.value, "PPP") : "");
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setInputValue(value);
-
-    if (!value.trim()) {
-      // Clear the date if input is empty
-      field.onChange(undefined);
-      return;
-    }
-
-    const parsedDate = parseDate(value);
-    if (parsedDate) {
-      field.onChange(parsedDate);
-    }
+    const text = e.target.value;
+    const date = text.trim() ? (parseDate(text) ?? undefined) : undefined;
+    const allowed = date && !disabledDates?.(date) ? date : undefined;
+    setDraft({ text, date: allowed });
+    field.onChange(allowed);
   };
 
   const handleDateSelect = (date: Date | undefined) => {
     if (date) {
       field.onChange(date);
-      setInputValue(format(date, "PPP"));
+      setDraft(undefined);
       setOpen(false);
     }
   };
 
   return (
     <div className="relative flex gap-2">
-      <FormControl>
-        <Input
-          value={inputValue}
-          placeholder={placeholder}
-          className="bg-background pr-10"
-          disabled={disabled}
-          onChange={handleInputChange}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setOpen(true);
-            }
-          }}
-        />
-      </FormControl>
+      <Input
+        {...controlA11y}
+        value={inputValue}
+        ref={field.ref}
+        name={field.name}
+        onBlur={() => {
+          setDraft(undefined);
+          field.onBlur();
+        }}
+        placeholder={placeholder}
+        className="bg-background pr-10"
+        disabled={disabled || field.disabled}
+        onChange={handleInputChange}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+      />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             variant="ghost"
             className="absolute top-1/2 right-2 size-6 -translate-y-1/2"
-            disabled={disabled}
+            disabled={disabled || field.disabled}
           >
             <CalendarIcon className="size-3.5" />
             <span className="sr-only">Select date</span>
@@ -221,7 +241,6 @@ function NaturalDatePickerInput({
             captionLayout="dropdown"
             fromYear={fromYear}
             toYear={toYear}
-            initialFocus
           />
         </PopoverContent>
       </Popover>
@@ -245,30 +264,47 @@ export function NaturalDatePickerField<
   fromYear,
   toYear,
 }: NaturalDatePickerFieldProps<TFieldValues, TName>) {
+  const baseId = React.useId();
+  const currentValue = useWatch({ control, name, exact: true });
   return (
-    <FormField
+    <Controller
       control={control}
       name={name}
-      render={({ field }) => (
-        <FormItem className={className}>
-          {label && (
-            <FormLabel>
-              {label}
-              {required && <span className="text-destructive ml-1">*</span>}
-            </FormLabel>
-          )}
-          <NaturalDatePickerInput
-            field={field}
-            placeholder={placeholder}
-            disabled={disabled}
-            disabledDates={disabledDates}
-            fromYear={fromYear}
-            toYear={toYear}
-          />
-          {description && <FormDescription>{description}</FormDescription>}
-          <FormMessage />
-        </FormItem>
-      )}
+      render={({ field, fieldState }) => {
+        const ids = getFormFieldIds(baseId);
+        const controlA11y = getFieldControlA11yProps(baseId, {
+          hasDescription: Boolean(description),
+          hasError: fieldState.invalid,
+          "aria-invalid": fieldState.invalid,
+        });
+        return (
+          <Field className={className} data-invalid={fieldState.invalid}>
+            {label && (
+              <FieldLabel id={ids.labelId} htmlFor={controlA11y.id}>
+                {label}
+                {required && <span className="text-destructive ml-1">*</span>}
+              </FieldLabel>
+            )}
+            <NaturalDatePickerInput
+              field={{ ...field, value: currentValue }}
+              placeholder={placeholder}
+              disabled={disabled || field.disabled}
+              disabledDates={disabledDates}
+              fromYear={fromYear}
+              toYear={toYear}
+              controlA11y={controlA11y}
+            />
+            {description && (
+              <FieldDescription id={ids.descriptionId}>
+                {description}
+              </FieldDescription>
+            )}
+            {fieldState.invalid && (
+              <FieldError id={ids.errorId} errors={[fieldState.error]} />
+            )}
+          </Field>
+        );
+      }}
     />
   );
 }

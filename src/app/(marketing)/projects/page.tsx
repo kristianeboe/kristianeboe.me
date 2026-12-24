@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { CareerTimeline } from "@/components/CareerTimeline";
 import { Card } from "@/components/spotlight/Card";
-import { SimpleLayout } from "@/components/spotlight/SimpleLayout";
+import { SpotlightPageLayout } from "@/components/spotlight/SpotlightPageLayout";
 import { career } from "@/data/career";
 
 function LinkIcon(props: React.ComponentPropsWithoutRef<"svg">) {
@@ -94,7 +94,7 @@ export const metadata: Metadata = {
 
 export default function Projects() {
   return (
-    <SimpleLayout
+    <SpotlightPageLayout
       eyebrow="Projects"
       title="Things I've built trying to match people with what they're looking for."
       intro="I keep coming back to the same core problem with better tools each time. Some of these are live products, some are experiments, and some are templates I built so the next project starts faster."
@@ -203,6 +203,6 @@ export default function Projects() {
           summers behind the register at Norsk Folkemuseum.
         </p>
       </div>
-    </SimpleLayout>
+    </SpotlightPageLayout>
   );
 }

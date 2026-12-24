@@ -2,7 +2,7 @@ import { type Metadata } from "next";
 
 import { Card } from "@/components/spotlight/Card";
 import { Section } from "@/components/spotlight/Section";
-import { SimpleLayout } from "@/components/spotlight/SimpleLayout";
+import { SpotlightPageLayout } from "@/components/spotlight/SpotlightPageLayout";
 
 function ToolsSection({
   children,
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
 
 export default function Uses() {
   return (
-    <SimpleLayout
+    <SpotlightPageLayout
       eyebrow="Uses"
       title="Software I use, gear I rely on, and tools I actually recommend."
       intro={
@@ -135,6 +135,6 @@ export default function Uses() {
           </Tool>
         </ToolsSection>
       </div>
-    </SimpleLayout>
+    </SpotlightPageLayout>
   );
 }

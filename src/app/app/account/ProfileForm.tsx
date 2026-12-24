@@ -1,22 +1,32 @@
 "use client";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTRPC } from "@/trpc/react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
+const schema = z.object({
+  name: z.string().trim(),
+  displayUsername: z.string().trim(),
+});
+
 export function ProfileForm() {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const { data: user } = useQuery(trpc.user.me.queryOptions());
 
-  const [name, setName] = useState(user?.name ?? "");
-  const [displayUsername, setDisplayUsername] = useState(
-    user?.displayUsername ?? "",
-  );
-
+  const form = useForm({
+    resolver: zodResolver(schema),
+    values: {
+      name: user?.name ?? "",
+      displayUsername: user?.displayUsername ?? "",
+    },
+    resetOptions: { keepDirtyValues: true },
+  });
   const updateProfile = useMutation(
     trpc.user.updateProfile.mutationOptions({
       onSuccess: () => {
@@ -25,32 +35,26 @@ export function ProfileForm() {
     }),
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = ({ name, displayUsername }: z.output<typeof schema>) => {
     updateProfile.mutate({
       name: name || undefined,
       displayUsername: displayUsername || undefined,
     });
   };
 
-  // Update local state when user data loads
-  if (user && name === "" && user.name) {
-    setName(user.name);
-  }
-  if (user && displayUsername === "" && user.displayUsername) {
-    setDisplayUsername(user.displayUsername);
-  }
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form
+      noValidate
+      onSubmit={form.handleSubmit(handleSubmit)}
+      className="space-y-4"
+    >
       <div className="space-y-2">
         <Label htmlFor="name">Name</Label>
         <Input
           id="name"
           type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
           placeholder="Your name"
+          {...form.register("name")}
         />
       </div>
 
@@ -59,9 +63,8 @@ export function ProfileForm() {
         <Input
           id="displayUsername"
           type="text"
-          value={displayUsername}
-          onChange={(e) => setDisplayUsername(e.target.value)}
           placeholder="Your display username"
+          {...form.register("displayUsername")}
         />
       </div>
 

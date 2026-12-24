@@ -9,7 +9,7 @@ import { cn } from "./lib/utils";
 import { useMediaQuery } from "./hooks/use-media-query";
 import { DrawerContent } from "./drawer";
 
-function Dialog({
+function DialogRoot({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -163,7 +163,7 @@ function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 export {
-  Dialog,
+  DialogRoot,
   DialogBody,
   DialogClose,
   DialogContent,
@@ -176,7 +176,7 @@ export {
   DialogTrigger,
 };
 
-type SimpleDialogProps = {
+type DialogProps = {
   /** Return focus to an external opener when this dialog has no trigger. */
   returnFocusRef?: React.RefObject<HTMLElement | null>;
   title: React.ReactNode;
@@ -184,7 +184,7 @@ type SimpleDialogProps = {
   subHeader?: React.ReactNode;
   description?: string;
   children: React.ReactNode;
-  trigger?: React.ReactNode;
+  trigger?: React.ReactElement;
   footer?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -193,7 +193,7 @@ type SimpleDialogProps = {
   size?: "default" | "sm" | "lg" | "xl" | "2xl" | "full";
 };
 
-export function SimpleDialog({
+export function Dialog({
   returnFocusRef,
   title,
   subHeader,
@@ -206,9 +206,9 @@ export function SimpleDialog({
   className,
   showCloseButton = true,
   size = "default",
-}: SimpleDialogProps) {
+}: DialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
         className={className}
@@ -236,6 +236,6 @@ export function SimpleDialog({
           </DialogFooter>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

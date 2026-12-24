@@ -32,6 +32,10 @@ interface ComboboxProps {
   disabled?: boolean;
   className?: string;
   triggerClassName?: string;
+  triggerProps?: Pick<
+    React.ComponentProps<typeof Button>,
+    "ref" | "id" | "onBlur" | "aria-describedby" | "aria-invalid"
+  >;
   contentClassName?: string;
 }
 
@@ -45,6 +49,7 @@ export function Combobox({
   disabled = false,
   className,
   triggerClassName,
+  triggerProps,
   contentClassName,
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
@@ -62,6 +67,7 @@ export function Combobox({
               role="combobox"
               aria-expanded={open}
               className={cn("w-full min-w-0 justify-between", triggerClassName)}
+              {...triggerProps}
               disabled={disabled}
             >
               <span className="min-w-0 truncate">
@@ -108,6 +114,7 @@ export function Combobox({
           <Button
             variant="outline"
             className={cn("w-full min-w-0 justify-between", triggerClassName)}
+            {...triggerProps}
             disabled={disabled}
           >
             <span className="min-w-0 truncate">
